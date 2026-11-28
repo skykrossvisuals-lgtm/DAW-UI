@@ -1,0 +1,12 @@
+﻿const t = await (await fetch("http://127.0.0.1:9222/json")).json();
+const p = t.find((x) => x.type === "page");
+const ws = new WebSocket(p.webSocketDebuggerUrl);
+let id = 1; const pend = new Map();
+ws.addEventListener("message", (e) => { const m = JSON.parse(e.data); const h = pend.get(m.id); if (h) { pend.delete(m.id); h(m.result); } });
+await new Promise((r) => ws.addEventListener("open", r, { once: true }));
+const send = (m, p2 = {}) => new Promise((res) => { const i = id++; pend.set(i, res); ws.send(JSON.stringify({ id: i, method: m, params: p2 })); });
+const ev = async (x) => (await send("Runtime.evaluate", { expression: x, returnByValue: true })).result.value;
+console.log(":has() supported:", await ev(`CSS.supports("selector(:has(*))")`));
+console.log("color-mix supported:", await ev(`CSS.supports("background","color-mix(in srgb, #fff 30%, transparent)")`));
+console.log("engine:", await ev(`navigator.userAgent`));
+ws.close();

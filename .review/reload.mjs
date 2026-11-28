@@ -1,0 +1,12 @@
+﻿const t = await (await fetch('http://127.0.0.1:9222/json')).json();
+const p = t.find((x) => x.type === 'page');
+const ws = new WebSocket(p.webSocketDebuggerUrl);
+let id = 1; const pend = new Map();
+ws.addEventListener('message', (e) => { const m = JSON.parse(e.data); const h = pend.get(m.id); if (h) { pend.delete(m.id); h(m.result); } });
+await new Promise((r) => ws.addEventListener('open', r, { once: true }));
+const send = (method, params = {}) => new Promise((res) => { const i = id++; pend.set(i, res); ws.send(JSON.stringify({ id: i, method, params })); });
+await send('Page.navigate', { url: 'http://127.0.0.1:18583/' });
+await new Promise((r) => setTimeout(r, 2000));
+const r = await send('Runtime.evaluate', { expression: `[...document.querySelectorAll('.send-name')].map(n => n.textContent)`, returnByValue: true });
+console.log('sends restored to:', JSON.stringify(r.result.value));
+ws.close();
